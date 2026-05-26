@@ -1,0 +1,1290 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Расчёт по месяцам — ипотека</title>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <style>
+    :root {
+      --bg: #0f1419;
+      --surface: #1a2332;
+      --surface-2: #243044;
+      --border: #2d3f56;
+      --text: #e8edf4;
+      --muted: #8b9cb3;
+      --accent: #3b82f6;
+      --accent-soft: rgba(59, 130, 246, 0.15);
+      --principal: #22c55e;
+      --interest: #f59e0b;
+      --total: #a78bfa;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: "Segoe UI", system-ui, -apple-system, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+      min-height: 100vh;
+    }
+
+    .page {
+      max-width: 1280px;
+      margin: 0 auto;
+      padding: 2rem 1.25rem 4rem;
+    }
+
+    header {
+      margin-bottom: 2rem;
+    }
+
+    header h1 {
+      font-size: 1.75rem;
+      font-weight: 600;
+      letter-spacing: -0.02em;
+    }
+
+    header p {
+      color: var(--muted);
+      margin-top: 0.35rem;
+      font-size: 0.95rem;
+    }
+
+    .cards {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+      gap: 1rem;
+      margin-bottom: 2rem;
+    }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 1.25rem 1.35rem;
+    }
+
+    .card__label {
+      font-size: 0.8rem;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--muted);
+      margin-bottom: 0.35rem;
+    }
+
+    .card__value {
+      font-size: 1.5rem;
+      font-weight: 700;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .card__value--sm {
+      font-size: 1.15rem;
+    }
+
+    .card__sub {
+      font-size: 0.75rem;
+      color: var(--muted);
+      margin-top: 0.3rem;
+      font-weight: 400;
+    }
+
+    .card--highlight {
+      border-color: var(--accent);
+      background: linear-gradient(135deg, var(--surface) 0%, var(--accent-soft) 100%);
+    }
+
+    .charts {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 1.25rem;
+      margin-bottom: 2rem;
+    }
+
+    @media (max-width: 900px) {
+      .charts { grid-template-columns: 1fr; }
+    }
+
+    .chart-box {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 1.25rem;
+    }
+
+    .chart-box h2 {
+      font-size: 0.95rem;
+      font-weight: 600;
+      margin-bottom: 1rem;
+      color: var(--muted);
+    }
+
+    .chart-wrap {
+      position: relative;
+      height: 260px;
+    }
+
+    .table-section {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      overflow: hidden;
+    }
+
+    .table-toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.75rem;
+      padding: 1rem 1.25rem;
+      border-bottom: 1px solid var(--border);
+      background: var(--surface-2);
+    }
+
+    .table-toolbar h2 {
+      font-size: 1rem;
+      font-weight: 600;
+    }
+
+    .search {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      color: var(--text);
+      padding: 0.5rem 0.85rem;
+      font-size: 0.9rem;
+      min-width: 200px;
+    }
+
+    .search:focus {
+      outline: none;
+      border-color: var(--accent);
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.72rem;
+      font-variant-numeric: tabular-nums;
+    }
+
+    thead {
+      background: var(--surface-2);
+    }
+
+    th {
+      text-align: right;
+      padding: 0.45rem 0.65rem;
+      font-weight: 600;
+      color: var(--muted);
+      font-size: 0.68rem;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      border-bottom: 1px solid var(--border);
+      white-space: nowrap;
+    }
+
+    th:first-child { text-align: left; }
+
+    td {
+      padding: 0.28rem 0.65rem;
+      text-align: right;
+      border-bottom: 1px solid rgba(45, 63, 86, 0.35);
+    }
+
+    td:first-child { text-align: left; color: var(--muted); }
+
+    tbody tr:hover { background: rgba(59, 130, 246, 0.06); }
+
+  tbody tr:last-child td {
+      font-weight: 600;
+      background: rgba(167, 139, 250, 0.08);
+    }
+
+    tfoot tr {
+      background: var(--surface-2);
+      font-weight: 700;
+    }
+
+    tfoot td {
+      padding: 0.5rem 0.65rem;
+      border-top: 2px solid var(--border);
+    }
+
+    .legend {
+      display: flex;
+      gap: 1.25rem;
+      flex-wrap: wrap;
+      margin-top: 0.75rem;
+      font-size: 0.8rem;
+      color: var(--muted);
+    }
+
+    .legend span {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.4rem;
+    }
+
+    .dot {
+      width: 10px;
+      height: 10px;
+      border-radius: 2px;
+    }
+
+    footer.note {
+      margin-top: 1.25rem;
+      font-size: 0.8rem;
+      color: var(--muted);
+      font-style: italic;
+    }
+
+    .controls {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 1.25rem 1.35rem;
+      margin-bottom: 1.5rem;
+    }
+
+    .controls h2 {
+      font-size: 1rem;
+      font-weight: 600;
+      margin-bottom: 0.35rem;
+    }
+
+    .controls > p {
+      font-size: 0.85rem;
+      color: var(--muted);
+      margin-bottom: 1rem;
+    }
+
+    .controls__row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 1rem;
+      align-items: flex-end;
+    }
+
+    .field label {
+      display: block;
+      font-size: 0.75rem;
+      color: var(--muted);
+      margin-bottom: 0.35rem;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+    }
+
+    .field input,
+    .field select {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      color: var(--text);
+      padding: 0.5rem 0.75rem;
+      font-size: 0.95rem;
+      min-width: 140px;
+    }
+
+    .field input:focus,
+    .field select:focus {
+      outline: none;
+      border-color: var(--accent);
+    }
+
+    .early-breakdown {
+      margin-top: 1rem;
+      padding-top: 1rem;
+      border-top: 1px solid var(--border);
+      font-size: 0.85rem;
+      color: var(--muted);
+      display: none;
+    }
+
+    .early-breakdown.visible { display: block; }
+
+    .early-breakdown strong { color: var(--text); }
+
+    .col-extra { color: var(--principal); }
+
+    .controls .warning {
+      margin-top: 0.75rem;
+      padding: 0.65rem 0.85rem;
+      border-radius: 8px;
+      background: rgba(245, 158, 11, 0.12);
+      border: 1px solid rgba(245, 158, 11, 0.35);
+      color: #fbbf24;
+      font-size: 0.85rem;
+      display: none;
+    }
+
+    .controls .warning.visible { display: block; }
+
+    .stages-list {
+      display: flex;
+      flex-direction: column;
+      gap: 0.65rem;
+      margin-bottom: 0.85rem;
+    }
+
+    .stage-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 0.5rem 0.75rem;
+      padding: 0.65rem 0.75rem;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+    }
+
+    .stage-row__label {
+      font-size: 0.8rem;
+      color: var(--muted);
+      min-width: 4.5rem;
+    }
+
+    .stage-row input {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      color: var(--text);
+      padding: 0.4rem 0.55rem;
+      font-size: 0.9rem;
+      width: 90px;
+    }
+
+    .stage-row input:focus {
+      outline: none;
+      border-color: var(--accent);
+    }
+
+    .btn {
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      color: var(--text);
+      padding: 0.45rem 0.85rem;
+      font-size: 0.85rem;
+      cursor: pointer;
+    }
+
+    .btn:hover { border-color: var(--accent); }
+
+    .btn--primary {
+      background: var(--accent-soft);
+      border-color: var(--accent);
+      color: #93c5fd;
+    }
+
+    .btn--icon {
+      padding: 0.35rem 0.55rem;
+      line-height: 1;
+      color: var(--muted);
+    }
+
+    .btn--icon:hover { color: #f87171; border-color: #f87171; }
+
+    .stages-summary {
+      font-size: 0.85rem;
+      color: var(--muted);
+      margin-bottom: 0.75rem;
+    }
+
+    tr.row--stage td { background: rgba(59, 130, 246, 0.04); }
+
+    .pay-badge {
+      display: inline-block;
+      font-size: 0.62rem;
+      color: var(--accent);
+      margin-left: 0.25rem;
+    }
+
+    .layout {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 1.25rem;
+      margin-bottom: 1.5rem;
+    }
+
+    @media (max-width: 960px) {
+      .layout { grid-template-columns: 1fr; }
+    }
+
+    .tabs {
+      display: flex;
+      gap: 0.35rem;
+      margin-bottom: 1rem;
+      flex-wrap: wrap;
+    }
+
+    .tab {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      color: var(--muted);
+      padding: 0.45rem 0.75rem;
+      font-size: 0.82rem;
+      cursor: pointer;
+    }
+
+    .tab.active {
+      color: var(--text);
+      border-color: var(--accent);
+      background: var(--accent-soft);
+    }
+
+    .form-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 0.85rem 1rem;
+    }
+
+    @media (max-width: 640px) {
+      .form-grid { grid-template-columns: 1fr; }
+    }
+
+    .form-grid .field--full { grid-column: 1 / -1; }
+
+    .segmented {
+      display: flex;
+      gap: 0.35rem;
+      flex-wrap: wrap;
+    }
+
+    .segmented label {
+      display: flex;
+      align-items: center;
+      gap: 0.35rem;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 0.45rem 0.65rem;
+      font-size: 0.85rem;
+      cursor: pointer;
+      text-transform: none;
+      letter-spacing: 0;
+      color: var(--text);
+    }
+
+    .segmented input { accent-color: var(--accent); }
+
+    .grace-fields {
+      display: none;
+      grid-column: 1 / -1;
+      grid-template-columns: 1fr 1fr;
+      gap: 0.85rem 1rem;
+    }
+
+    .grace-fields.visible {
+      display: grid;
+    }
+
+    .source-note {
+      margin-top: 0.75rem;
+      font-size: 0.8rem;
+      color: var(--muted);
+    }
+
+    .source-note a { color: #93c5fd; }
+
+    .loading {
+      opacity: 0.55;
+      pointer-events: none;
+    }
+
+    .error-box {
+      margin-top: 0.75rem;
+      padding: 0.65rem 0.85rem;
+      border-radius: 8px;
+      background: rgba(239, 68, 68, 0.12);
+      border: 1px solid rgba(239, 68, 68, 0.35);
+      color: #fca5a5;
+      font-size: 0.85rem;
+      display: none;
+    }
+
+    .error-box.visible { display: block; }
+
+    .hidden { display: none !important; }
+  </style>
+</head>
+<body>
+  <div class="page">
+    <header>
+      <h1>Расчёт по месяцам</h1>
+      <p id="header-subtitle">Параметры с <a href="https://myfin.by/kredity/kalkulyator-ipoteki" target="_blank" rel="noopener">Myfin.by</a> + ваши этапы платежей</p>
+    </header>
+
+    <div class="layout">
+      <section class="controls">
+        <h2>Параметры кредита</h2>
+        <div class="tabs" id="calc-tabs">
+          <button type="button" class="tab active" data-mode="property">По стоимости недвижимости</button>
+          <button type="button" class="tab" data-mode="amount">По сумме кредита</button>
+        </div>
+        <form id="myfin-form" class="form-grid">
+          <div class="field field--full" id="field-property">
+            <label for="amount_price">Стоимость недвижимости, BYN</label>
+            <input type="number" id="amount_price" min="0" step="1000" value="100000">
+          </div>
+          <div class="field" id="field-down">
+            <label for="initialPayment">Первоначальный взнос, BYN</label>
+            <input type="number" id="initialPayment" min="0" step="1000" value="0">
+          </div>
+          <div class="field field--full hidden" id="field-credit">
+            <label for="amount">Сумма кредита, BYN</label>
+            <input type="number" id="amount" min="0" step="1000" value="100000">
+          </div>
+          <div class="field">
+            <label for="additional_type">Тип недвижимости</label>
+            <select id="additional_type">
+              <option value="0">Любой</option>
+              <option value="1">Новостройка</option>
+              <option value="2">Вторичное</option>
+              <option value="3">Строительство</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="period">Срок кредита</label>
+            <select id="period"></select>
+          </div>
+          <div class="field">
+            <label for="rate">Ставка, %</label>
+            <input type="number" id="rate" min="0" step="0.01" value="19">
+          </div>
+          <div class="field">
+            <label for="is_grace_period">Грейс-период</label>
+            <select id="is_grace_period">
+              <option value="0">Нет</option>
+              <option value="1">Да</option>
+            </select>
+          </div>
+          <div class="grace-fields" id="grace-fields">
+            <div class="field">
+              <label for="grace_period">Срок грейс-периода</label>
+              <select id="grace_period">
+                <option value="1">1 месяц</option>
+                <option value="2">2 месяца</option>
+                <option value="3">3 месяца</option>
+                <option value="4">4 месяца</option>
+                <option value="6">6 месяцев</option>
+                <option value="9">9 месяцев</option>
+                <option value="12">1 год</option>
+                <option value="18">1.5 года</option>
+                <option value="24">2 года</option>
+                <option value="36">3 года</option>
+              </select>
+            </div>
+            <div class="field">
+              <label for="grace_period_rate">Ставка на грейс-период, %</label>
+              <input type="number" id="grace_period_rate" min="0" step="0.01" value="">
+            </div>
+          </div>
+          <div class="field field--full">
+            <label>Вид платежа</label>
+            <div class="segmented">
+              <label><input type="radio" name="payment_type" value="1" checked> С уменьшением</label>
+              <label><input type="radio" name="payment_type" value="0"> Равные платежи</label>
+            </div>
+          </div>
+          <div class="field field--full">
+            <button type="submit" class="btn btn--primary">Рассчитать</button>
+          </div>
+        </form>
+        <div class="error-box" id="fetch-error"></div>
+        <p class="source-note">Данные графика и сводки загружаются из API Myfin (<code>/ajaxnew/credit-calculator</code>).</p>
+      </section>
+
+      <section class="controls">
+        <h2>Этапы ежемесячного платежа</h2>
+        <p>
+          Дополнительные фиксированные суммы поверх графика Myfin. Распределение:
+          проценты → плановое погашение → досрочно без %. После этапов — платёж по
+          графику Myfin.
+        </p>
+        <div class="stages-summary" id="stages-summary"></div>
+        <div class="stages-list" id="stages-list"></div>
+        <button type="button" class="btn btn--primary" id="add-stage">+ Добавить этап</button>
+        <div class="warning" id="payment-warning"></div>
+      </section>
+    </div>
+
+    <section class="cards" id="summary-cards"></section>
+
+    <section class="charts">
+      <div class="chart-box">
+        <h2>Остаток долга по времени</h2>
+        <div class="chart-wrap"><canvas id="balanceChart"></canvas></div>
+      </div>
+      <div class="chart-box">
+        <h2>Структура платежа (первые 24 мес.)</h2>
+        <div class="chart-wrap"><canvas id="paymentChart"></canvas></div>
+        <div class="legend">
+          <span><i class="dot" style="background:var(--interest)"></i> Проценты</span>
+          <span><i class="dot" style="background:var(--principal)"></i> Основной долг</span>
+        </div>
+      </div>
+    </section>
+
+    <section class="table-section">
+      <div class="table-toolbar">
+        <h2>График платежей</h2>
+        <input type="search" class="search" id="search" placeholder="Поиск по дате…" aria-label="Поиск">
+      </div>
+      <div>
+        <table>
+          <thead>
+            <tr>
+              <th>Дата расчёта</th>
+              <th>Остаток кредита</th>
+              <th>Платёж по %</th>
+              <th>Погашение осн. долга</th>
+              <th>Досрочно</th>
+              <th>Сумма платежа</th>
+            </tr>
+          </thead>
+          <tbody id="schedule-body"></tbody>
+          <tfoot id="schedule-foot"></tfoot>
+        </table>
+      </div>
+    </section>
+
+    <footer class="note">
+      * Расчёт не является обязательством банка по выдаче кредита в указанной сумме.
+    </footer>
+  </div>
+
+  <script>
+    const PERIOD_OPTIONS = [
+      [3, "3 года"], [4, "4 года"], [5, "5 лет"], [6, "6 лет"], [7, "7 лет"],
+      [8, "8 лет"], [9, "9 лет"], [10, "10 лет"], [11, "11 лет"], [12, "12 лет"],
+      [13, "13 лет"], [14, "14 лет"], [15, "15 лет"], [16, "16 лет"], [17, "17 лет"],
+      [18, "18 лет"], [19, "19 лет"], [20, "20 лет"], [21, "21 год"], [22, "22 года"],
+      [23, "23 года"], [24, "24 года"], [25, "25 лет"],
+    ];
+
+    const DEFAULT_STAGES = [];
+
+    let balanceChart;
+    let paymentChart;
+    let schedule = { rows: [], totals: {}, hasStages: false, stages: [] };
+    let loanConfig = null;
+    let myfinSummary = null;
+    let myfinBaseRows = [];
+    let calcMode = "property";
+
+    function round2(n) {
+      return Math.round(n * 100) / 100;
+    }
+
+    function parseNum(value) {
+      if (typeof value === "number") return value;
+      return Number(String(value ?? "").replace(/\s/g, "").replace(",", ".")) || 0;
+    }
+
+    function formatMoney(n) {
+      return n.toLocaleString("ru-RU", {
+        minimumFractionDigits: 2,
+        maximumFractionDigits: 2,
+      }) + " β";
+    }
+
+    function formatMoneyShort(n) {
+      if (n >= 1_000_000) return (n / 1_000_000).toFixed(2) + " млн β";
+      if (n >= 1_000) return (n / 1_000).toFixed(1) + " тыс β";
+      return formatMoney(n);
+    }
+
+    function pluralRu(n, one, few, many) {
+      const abs = Math.abs(n) % 100;
+      const n1 = abs % 10;
+      if (abs > 10 && abs < 20) return many;
+      if (n1 === 1) return one;
+      if (n1 >= 2 && n1 <= 4) return few;
+      return many;
+    }
+
+    function formatDuration(totalMonths) {
+      const years = Math.floor(totalMonths / 12);
+      const months = totalMonths % 12;
+      const parts = [];
+      if (years > 0) parts.push(`${years} ${pluralRu(years, "год", "года", "лет")}`);
+      if (months > 0) parts.push(`${months} ${pluralRu(months, "месяц", "месяца", "месяцев")}`);
+      return parts.length ? parts.join(", ") : `0 ${pluralRu(0, "месяц", "месяца", "месяцев")}`;
+    }
+
+    function parseDateRu(str) {
+      const [d, m, y] = str.split(".").map(Number);
+      return new Date(y, m - 1, d);
+    }
+
+    function addMonths(date, months) {
+      const d = new Date(date);
+      d.setMonth(d.getMonth() + months);
+      return d;
+    }
+
+    function formatDate(d) {
+      const day = String(d.getDate()).padStart(2, "0");
+      const month = String(d.getMonth() + 1).padStart(2, "0");
+      return `${day}.${month}.${d.getFullYear()}`;
+    }
+
+    function allocateEarlyPayment(amount, interestDue, principalDue) {
+      let rest = amount;
+      const toInterest = round2(Math.min(rest, interestDue));
+      rest = round2(rest - toInterest);
+      const toScheduledPrincipal = round2(Math.min(rest, principalDue));
+      rest = round2(rest - toScheduledPrincipal);
+      return { toInterest, toScheduledPrincipal, toExtraPrincipal: round2(rest) };
+    }
+
+    function annuityPayment(principal, monthlyRate, months) {
+      if (monthlyRate <= 0) return round2(principal / months);
+      const k = Math.pow(1 + monthlyRate, months);
+      return round2((principal * monthlyRate * k) / (k - 1));
+    }
+
+    function parseMyfinTable(html) {
+      const rowRe =
+        /<tr[^>]*>\s*<td>([\d.]+)<\/td>\s*<td>([\d\s.]+)\s*β<\/td>\s*<td>([\d\s.]+)\s*β<\/td>\s*<td>([\d\s.]+)\s*β<\/td>\s*<td>([\d\s.]+)\s*β<\/td>\s*<\/tr>/gi;
+      const rows = [];
+      let m;
+      while ((m = rowRe.exec(html)) !== null) {
+        rows.push({
+          date: m[1],
+          balanceBefore: parseNum(m[2]),
+          interest: parseNum(m[3]),
+          principalScheduled: parseNum(m[4]),
+          principalExtra: 0,
+          principal: parseNum(m[4]),
+          payment: parseNum(m[5]),
+          topUp: 0,
+          plannedPayment: parseNum(m[5]),
+          stageIndex: -1,
+        });
+      }
+      rows.forEach((r, i) => {
+        r.monthIndex = i + 1;
+      });
+      return rows;
+    }
+
+    function sumRows(rows) {
+      return rows.reduce(
+        (acc, r) => {
+          acc.interest += r.interest;
+          acc.principal += r.principal;
+          acc.payments += r.payment;
+          acc.extra += r.principalExtra;
+          return acc;
+        },
+        { interest: 0, principal: 0, payments: 0, extra: 0 }
+      );
+    }
+
+    function expandStages(stages, maxMonths) {
+      const map = new Map();
+      let month = 1;
+      for (let s = 0; s < stages.length; s++) {
+        const { months, amount } = stages[s];
+        for (let i = 0; i < months && month <= maxMonths; i++) {
+          map.set(month, { amount, stageIndex: s });
+          month++;
+        }
+      }
+      return map;
+    }
+
+    function describeStages(stages) {
+      const ranges = [];
+      let from = 1;
+      for (const { months, amount } of stages) {
+        const to = from + months - 1;
+        ranges.push(`мес. ${from}–${to}: ${formatMoney(amount)}`);
+        from = to + 1;
+      }
+      return ranges;
+    }
+
+    function getMonthlyObligation(config, balance, monthIndex, remainingMonths) {
+      const monthlyRate = config.annualRate / 100 / 12;
+      let interestDue = round2(balance * monthlyRate);
+      let principalScheduled;
+
+      if (config.paymentType === "1") {
+        principalScheduled = round2(Math.min(balance, config.credit / config.monthCount));
+      } else {
+        const payment = config.annuityPayment;
+        principalScheduled = round2(Math.min(balance, payment - interestDue));
+        if (principalScheduled < 0) principalScheduled = 0;
+      }
+
+      if (monthIndex === config.monthCount || remainingMonths === 1) {
+        principalScheduled = round2(balance);
+        interestDue = round2(balance * monthlyRate);
+      }
+
+      return { interestDue, principalScheduled, obligation: round2(interestDue + principalScheduled) };
+    }
+
+    function buildScheduleWithStages(config, stages) {
+      const rows = [];
+      let balance = config.credit;
+      let shortfallMonth = null;
+      const paymentByMonth = expandStages(stages, config.monthCount);
+      const hasStages = stages.some((s) => s.amount > 0);
+
+      for (let i = 0; i < config.monthCount && balance > 0.005; i++) {
+        const monthIndex = i + 1;
+        const date = addMonths(config.startDate, i);
+        const balanceBefore = round2(balance);
+        const remainingMonths = config.monthCount - i;
+        const { interestDue, principalScheduled, obligation } = getMonthlyObligation(
+          config,
+          balance,
+          monthIndex,
+          remainingMonths
+        );
+
+        const stageInfo = paymentByMonth.get(monthIndex);
+        const monthlyFixed = stageInfo?.amount ?? 0;
+        const useFixed = monthlyFixed > 0;
+
+        let interestPaid = 0;
+        let principalScheduledPaid = 0;
+        let principalExtra = 0;
+        let topUp = 0;
+        let totalPayment = 0;
+
+        if (useFixed) {
+          if (monthlyFixed < obligation && !shortfallMonth) {
+            shortfallMonth = { monthIndex, obligation, payAmount: monthlyFixed };
+          }
+          const alloc = allocateEarlyPayment(monthlyFixed, interestDue, principalScheduled);
+          interestPaid = alloc.toInterest;
+          principalScheduledPaid = alloc.toScheduledPrincipal;
+          principalExtra = alloc.toExtraPrincipal;
+          topUp = round2(Math.max(0, obligation - interestPaid - principalScheduledPaid));
+          totalPayment = round2(monthlyFixed + topUp);
+        } else {
+          interestPaid = interestDue;
+          principalScheduledPaid = principalScheduled;
+          totalPayment = obligation;
+        }
+
+        let principalTotal = round2(principalScheduledPaid + principalExtra);
+        balance = round2(balance - principalTotal);
+
+        if (balance < 0.01) {
+          const overpay = round2(-balance);
+          if (overpay > 0) {
+            principalExtra = round2(Math.max(0, principalExtra - overpay));
+            principalTotal = round2(principalScheduledPaid + principalExtra);
+            balance = 0;
+          }
+          totalPayment = round2(interestPaid + principalTotal);
+        }
+
+        rows.push({
+          date: formatDate(date),
+          monthIndex,
+          balanceBefore,
+          interest: interestPaid,
+          principalScheduled: principalScheduledPaid,
+          principalExtra,
+          principal: principalTotal,
+          payment: totalPayment,
+          topUp,
+          plannedPayment: useFixed ? monthlyFixed : rows[0]?.plannedPayment ?? totalPayment,
+          stageIndex: stageInfo ? stageInfo.stageIndex : -1,
+        });
+
+        if (balance <= 0) break;
+      }
+
+      const totals = sumRows(rows);
+      Object.keys(totals).forEach((k) => {
+        totals[k] = round2(totals[k]);
+      });
+
+      return { rows, totals, stages, shortfallMonth, hasStages };
+    }
+
+    function getMyfinParams() {
+      const paymentType = document.querySelector('input[name="payment_type"]:checked')?.value ?? "1";
+      const params = {
+        calcMode,
+        period: document.getElementById("period").value,
+        rate: document.getElementById("rate").value,
+        payment_type: paymentType,
+        additional_type: document.getElementById("additional_type").value,
+        is_grace_period: document.getElementById("is_grace_period").value,
+        type_id: "1",
+        type: "zhile",
+      };
+
+      if (calcMode === "amount") {
+        params.amount = document.getElementById("amount").value;
+      } else {
+        params.amount_price = document.getElementById("amount_price").value;
+        params.initialPayment = document.getElementById("initialPayment").value;
+      }
+
+      if (params.is_grace_period === "1") {
+        params.grace_period = document.getElementById("grace_period").value;
+        params.grace_period_rate = document.getElementById("grace_period_rate").value;
+      }
+
+      return params;
+    }
+
+    function buildLoanConfig(apiResult, params) {
+      const form = apiResult.form || {};
+      const credit = parseNum(form.amount ?? apiResult.data?.credit);
+      const monthCount = parseInt(form.period ?? apiResult.data?.month_count, 10);
+      const annualRate = parseNum(form.rate);
+      const paymentType = String(form.payment_type ?? params.payment_type);
+      const monthlyRate = annualRate / 100 / 12;
+      const baseRows = parseMyfinTable(apiResult.data?.table || "");
+      const startDate = baseRows[0]
+        ? parseDateRu(baseRows[0].date)
+        : new Date();
+
+      return {
+        credit,
+        monthCount,
+        annualRate,
+        paymentType,
+        monthlyRate,
+        annuityPayment: annuityPayment(credit, monthlyRate, monthCount),
+        startDate,
+        baseRows,
+      };
+    }
+
+    async function fetchMyfin(params) {
+      const res = await fetch("/api/myfin/calculate", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(params),
+      });
+      const json = await res.json();
+      if (!res.ok) throw new Error(json.error || "Ошибка запроса");
+      if (json.status !== "OK") throw new Error("Myfin вернул ошибку");
+      return json;
+    }
+
+    function readStagesFromDom() {
+      return [...document.querySelectorAll(".stage-row")].map((row) => ({
+        months: Math.max(1, parseInt(row.querySelector(".stage-months").value, 10) || 1),
+        amount: Math.max(0, parseFloat(row.querySelector(".stage-amount").value) || 0),
+      }));
+    }
+
+    function renderStageRow(stage, index) {
+      const row = document.createElement("div");
+      row.className = "stage-row";
+      row.innerHTML = `
+        <span class="stage-row__label">Этап ${index + 1}</span>
+        <input type="number" class="stage-months" min="1" max="360" value="${stage.months}" aria-label="Месяцев">
+        <span style="color:var(--muted);font-size:0.85rem">мес.</span>
+        <input type="number" class="stage-amount" min="0" step="0.01" value="${stage.amount}" aria-label="Сумма платежа">
+        <span style="color:var(--muted);font-size:0.85rem">β / мес.</span>
+        <button type="button" class="btn btn--icon stage-remove" title="Удалить этап" aria-label="Удалить">×</button>
+      `;
+      return row;
+    }
+
+    function renderStagesList(stages) {
+      const list = document.getElementById("stages-list");
+      list.innerHTML = "";
+      stages.forEach((stage, i) => list.appendChild(renderStageRow(stage, i)));
+      updateStagesSummary(stages);
+    }
+
+    function updateStagesSummary(stages) {
+      const el = document.getElementById("stages-summary");
+      const active = stages.filter((s) => s.amount > 0);
+      if (!active.length) {
+        el.textContent = "Этапы не заданы — показывается график Myfin без изменений.";
+        return;
+      }
+      const totalMonths = active.reduce((s, x) => s + x.months, 0);
+      el.innerHTML =
+        describeStages(active).join(" · ") +
+        ` · далее график Myfin. Всего: <strong>${totalMonths}</strong> мес.`;
+    }
+
+    function renderWarning(shortfallMonth) {
+      const el = document.getElementById("payment-warning");
+      if (!shortfallMonth) {
+        el.classList.remove("visible");
+        el.textContent = "";
+        return;
+      }
+      el.classList.add("visible");
+      el.textContent =
+        `С месяца ${shortfallMonth.monthIndex} суммы ${formatMoney(shortfallMonth.payAmount)} ` +
+        `не хватает на обязательный платёж (${formatMoney(shortfallMonth.obligation)}).`;
+    }
+
+    function renderSummary() {
+      const { totals, rows, hasStages, stages } = schedule;
+      const credit = loanConfig?.credit ?? parseNum(myfinSummary?.credit);
+      const myfinOver = parseNum(myfinSummary?.overpayment ?? myfinSummary?.total_overpayment);
+      const myfinTotal = parseNum(myfinSummary?.total_payment ?? myfinSummary?.total);
+      const saved = myfinOver > 0 ? round2(myfinOver - totals.interest) : 0;
+
+      const paymentLabel = hasStages ? "Этапы платежей" : "Ежемесячный платёж";
+      const paymentValue = hasStages
+        ? stages.filter((s) => s.amount > 0).map((s) => formatMoneyShort(s.amount).replace(" β", "")).join(" → ") + " β"
+        : (myfinSummary?.payment_month ?? "—") + " β";
+
+      document.getElementById("summary-cards").innerHTML = `
+        <div class="card card--highlight">
+          <div class="card__label">${paymentLabel}</div>
+          <div class="card__value card__value--sm">${paymentValue}</div>
+        </div>
+        <div class="card">
+          <div class="card__label">Сумма кредита</div>
+          <div class="card__value">${formatMoney(credit)}</div>
+        </div>
+        <div class="card">
+          <div class="card__label">Срок</div>
+          <div class="card__value card__value--sm">${formatDuration(rows.length)}</div>
+          <div class="card__sub">${rows.length} мес.${myfinSummary?.date_end ? " · до " + myfinSummary.date_end : ""}</div>
+        </div>
+        <div class="card">
+          <div class="card__label">Переплата (проценты)</div>
+          <div class="card__value" style="color:var(--interest)">${formatMoneyShort(hasStages ? totals.interest : myfinOver)}</div>
+        </div>
+        <div class="card">
+          <div class="card__label">Всего выплат</div>
+          <div class="card__value" style="color:var(--total)">${formatMoneyShort(hasStages ? totals.payments : myfinTotal)}</div>
+        </div>
+        ${hasStages && saved > 0
+          ? `<div class="card">
+              <div class="card__label">Экономия на %</div>
+              <div class="card__value" style="color:var(--principal)">${formatMoneyShort(saved)}</div>
+            </div>`
+          : myfinSummary?.percent_overpayment && !hasStages
+            ? `<div class="card">
+                <div class="card__label">Процент переплат</div>
+                <div class="card__value card__value--sm">${myfinSummary.percent_overpayment} %</div>
+              </div>`
+            : ""}`;
+
+      document.getElementById("header-subtitle").innerHTML =
+        `Кредит ${formatMoney(credit)} · ${rows.length} мес. · ` +
+        `<a href="https://myfin.by/kredity/kalkulyator-ipoteki" target="_blank" rel="noopener">Myfin.by</a>` +
+        (hasStages ? " + ваши этапы" : "");
+    }
+
+    function renderTable(filter = "") {
+      const q = filter.toLowerCase().trim();
+      const { rows, totals } = schedule;
+      const filtered = q ? rows.filter((r) => r.date.includes(q)) : rows;
+
+      document.getElementById("schedule-body").innerHTML = filtered
+        .map(
+          (r) => `
+        <tr class="${r.stageIndex >= 0 ? "row--stage" : ""}">
+          <td>${r.date}${r.stageIndex >= 0 ? `<span class="pay-badge">${formatMoney(r.plannedPayment).replace(" β", "")}</span>` : ""}</td>
+          <td>${formatMoney(r.balanceBefore)}</td>
+          <td>${formatMoney(r.interest)}</td>
+          <td>${formatMoney(r.principalScheduled)}</td>
+          <td class="col-extra">${r.principalExtra > 0 ? formatMoney(r.principalExtra) : "—"}</td>
+          <td>${formatMoney(r.payment)}</td>
+        </tr>`
+        )
+        .join("");
+
+      document.getElementById("schedule-foot").innerHTML = `
+        <tr>
+          <td>Итого:</td>
+          <td></td>
+          <td>${formatMoney(totals.interest)}</td>
+          <td>${formatMoney(round2(totals.principal - totals.extra))}</td>
+          <td>${totals.extra > 0 ? formatMoney(totals.extra) : "—"}</td>
+          <td>${formatMoney(totals.payments)}</td>
+        </tr>`;
+    }
+
+    function updateCharts() {
+      const { rows } = schedule;
+      if (!rows.length) return;
+      balanceChart.data.labels = rows.map((r) => r.date.slice(3));
+      balanceChart.data.datasets[0].data = rows.map((r) => r.balanceBefore);
+      balanceChart.update();
+
+      const first24 = rows.slice(0, 24);
+      paymentChart.data.labels = first24.map((r) => r.date.slice(0, 5));
+      paymentChart.data.datasets[0].data = first24.map((r) => r.interest);
+      paymentChart.data.datasets[1].data = first24.map((r) => r.principalScheduled);
+      paymentChart.data.datasets[2].data = first24.map((r) => r.principalExtra);
+      paymentChart.update();
+    }
+
+    function applyStagesLocally() {
+      const stages = readStagesFromDom();
+      if (!loanConfig) return;
+      if (stages.some((s) => s.amount > 0)) {
+        schedule = buildScheduleWithStages(loanConfig, stages);
+      } else {
+        const totals = sumRows(myfinBaseRows);
+        Object.keys(totals).forEach((k) => {
+          totals[k] = round2(totals[k]);
+        });
+        schedule = { rows: myfinBaseRows, totals, stages, shortfallMonth: null, hasStages: false };
+      }
+      updateStagesSummary(stages);
+      renderWarning(schedule.shortfallMonth);
+      renderSummary();
+      renderTable(document.getElementById("search").value);
+      updateCharts();
+    }
+
+    async function fetchAndCalculate() {
+      const errEl = document.getElementById("fetch-error");
+      const page = document.querySelector(".page");
+      errEl.classList.remove("visible");
+      page.classList.add("loading");
+
+      try {
+        const params = getMyfinParams();
+        const apiResult = await fetchMyfin(params);
+        myfinSummary = apiResult.data;
+        loanConfig = buildLoanConfig(apiResult, params);
+        myfinBaseRows = loanConfig.baseRows.map((r) => ({ ...r }));
+        applyStagesLocally();
+      } catch (e) {
+        errEl.textContent =
+          e.message +
+          ". Откройте http://localhost:3000 (не файл напрямую). Если сервер не запущен — npm start.";
+        errEl.classList.add("visible");
+      } finally {
+        page.classList.remove("loading");
+      }
+    }
+
+    function initPeriodSelect() {
+      const select = document.getElementById("period");
+      select.innerHTML = PERIOD_OPTIONS.map(
+        ([years, label]) => `<option value="${years * 12}">${label}</option>`
+      ).join("");
+      select.value = "180";
+    }
+
+    function setCalcMode(mode) {
+      calcMode = mode;
+      document.querySelectorAll("#calc-tabs .tab").forEach((tab) => {
+        tab.classList.toggle("active", tab.dataset.mode === mode);
+      });
+      document.getElementById("field-property").classList.toggle("hidden", mode !== "property");
+      document.getElementById("field-down").classList.toggle("hidden", mode !== "property");
+      document.getElementById("field-credit").classList.toggle("hidden", mode !== "amount");
+    }
+
+    function initCharts() {
+      Chart.defaults.color = "#8b9cb3";
+      Chart.defaults.borderColor = "#2d3f56";
+
+      balanceChart = new Chart(document.getElementById("balanceChart"), {
+        type: "line",
+        data: {
+          labels: [],
+          datasets: [{
+            label: "Остаток",
+            data: [],
+            borderColor: "#3b82f6",
+            backgroundColor: "rgba(59, 130, 246, 0.12)",
+            fill: true,
+            tension: 0.2,
+            pointRadius: 0,
+            borderWidth: 2,
+          }],
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: { legend: { display: false } },
+          scales: {
+            x: { ticks: { maxTicksLimit: 8, maxRotation: 0 } },
+            y: { ticks: { callback: (v) => (v / 1000).toFixed(0) + " тыс" } },
+          },
+        },
+      });
+
+      paymentChart = new Chart(document.getElementById("paymentChart"), {
+        type: "bar",
+        data: {
+          labels: [],
+          datasets: [
+            { label: "Проценты", data: [], backgroundColor: "#f59e0b", stack: "pay" },
+            { label: "Плановое тело", data: [], backgroundColor: "#22c55e", stack: "pay" },
+            { label: "Досрочно", data: [], backgroundColor: "#4ade80", stack: "pay" },
+          ],
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: { legend: { display: true, position: "bottom" } },
+          scales: {
+            x: { stacked: true, ticks: { maxRotation: 45, minRotation: 45 } },
+            y: { stacked: true, ticks: { callback: (v) => v + " β" } },
+          },
+        },
+      });
+    }
+
+    initPeriodSelect();
+    initCharts();
+    renderStagesList(DEFAULT_STAGES);
+    setCalcMode("property");
+
+    document.getElementById("myfin-form").addEventListener("submit", (e) => {
+      e.preventDefault();
+      fetchAndCalculate();
+    });
+
+    document.getElementById("calc-tabs").addEventListener("click", (e) => {
+      const tab = e.target.closest(".tab");
+      if (!tab) return;
+      setCalcMode(tab.dataset.mode);
+    });
+
+    document.getElementById("is_grace_period").addEventListener("change", (e) => {
+      document.getElementById("grace-fields").classList.toggle("visible", e.target.value === "1");
+    });
+
+    document.getElementById("stages-list").addEventListener("input", applyStagesLocally);
+
+    document.getElementById("stages-list").addEventListener("click", (e) => {
+      if (!e.target.classList.contains("stage-remove")) return;
+      e.target.closest(".stage-row").remove();
+      [...document.querySelectorAll(".stage-row")].forEach((row, i) => {
+        row.querySelector(".stage-row__label").textContent = `Этап ${i + 1}`;
+      });
+      applyStagesLocally();
+    });
+
+    document.getElementById("add-stage").addEventListener("click", () => {
+      const stages = readStagesFromDom();
+      stages.push({ months: 12, amount: 4000 });
+      renderStagesList(stages);
+      applyStagesLocally();
+    });
+
+    document.getElementById("search").addEventListener("input", (e) =>
+      renderTable(e.target.value)
+    );
+
+    fetchAndCalculate();
+  </script>
+</body>
+</html>
